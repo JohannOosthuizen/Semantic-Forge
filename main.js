@@ -100,7 +100,12 @@ function createWindow() {
     }));
 
     ipcMain.on('open-auth', (event, authUrl) => {
-        shell.openExternal(authUrl);
+        // Only allow http and https protocols for external links
+        if (typeof authUrl === 'string' && (authUrl.startsWith('http://') || authUrl.startsWith('https://'))) {
+            shell.openExternal(authUrl);
+        } else {
+            console.warn('Blocked opening invalid or non-http/https external URL:', authUrl);
+        }
     });
 
     ipcMain.handle('store-get', (event, key) => store.get(key));
