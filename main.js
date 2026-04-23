@@ -42,7 +42,8 @@ finally:
     if temp_path and os.path.exists(temp_path):
         os.unlink(temp_path)
 `;
-            const python = spawn('python', ['-c', pythonScript]);
+            const pythonCommand = process.platform === 'win32' ? 'python' : 'python3';
+            const python = spawn(pythonCommand, ['-c', pythonScript]);
             
             let stdout = '';
             let stderr = '';
