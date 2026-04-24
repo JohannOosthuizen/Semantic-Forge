@@ -42,7 +42,8 @@ finally:
     if temp_path and os.path.exists(temp_path):
         os.unlink(temp_path)
 `;
-            const python = spawn('python', ['-c', pythonScript]);
+            const pythonExecutable = process.platform === 'win32' ? 'python' : 'python3';
+            const python = spawn(pythonExecutable, ['-c', pythonScript]);
             
             let stdout = '';
             let stderr = '';
@@ -100,7 +101,16 @@ function createWindow() {
     }));
 
     ipcMain.on('open-auth', (event, authUrl) => {
-        shell.openExternal(authUrl);
+        try {
+            const parsedUrl = new URL(authUrl);
+            if (parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:') {
+                shell.openExternal(authUrl);
+            } else {
+                console.warn('Blocked opening non-http/https URL:', authUrl);
+            }
+        } catch (error) {
+            console.error('Invalid URL passed to open-auth:', authUrl);
+        }
     });
 
     ipcMain.handle('store-get', (event, key) => store.get(key));
