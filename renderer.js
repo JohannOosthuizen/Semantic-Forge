@@ -154,9 +154,11 @@ async function generateThemeFromLlm(userPrompt) {
 
 function applyCustomHtml(html) {
     if (!html) return;
+    // Security: Use JSON.stringify for safe escaping when injecting content
+    const safeHtml = JSON.stringify(html);
     const js = `
     (function() {
-      document.documentElement.innerHTML = '${html.replace(/\n/g, '').replace(/'/g, "\\'")}';
+      document.documentElement.innerHTML = ${safeHtml};
     })();
   `;
     webview.executeJavaScript(js).catch(console.error);
@@ -164,12 +166,15 @@ function applyCustomHtml(html) {
 
 function applyCustomStyle(css) {
     if (!css) return;
+    // Security: Use JSON.stringify for safe escaping and unique ID to prevent style accumulation
+    const safeCss = JSON.stringify(css);
     const js = `
     (function() {
-      var style = document.createElement('style');
+      var style = document.getElementById('semantic-forge-style') || document.createElement('style');
+      style.id = 'semantic-forge-style';
       style.type = 'text/css';
-      style.innerHTML = '${css.replace(/\n/g, '').replace(/'/g, "\\'")}';
-      document.head.appendChild(style);
+      style.innerHTML = ${safeCss};
+      if (!style.parentNode) document.head.appendChild(style);
     })();
   `;
     webview.executeJavaScript(js).catch(console.error);
@@ -211,7 +216,17 @@ function loadPromptList() {
     userPrompts.forEach((prompt, index) => {
         const li = document.createElement('li');
         li.className = 'flex justify-between mb-1';
-        li.innerHTML = `<span>${prompt}</span><button class="text-red-500 hover:text-red-700" data-index="${index}">Delete</button>`;
+
+        const span = document.createElement('span');
+        span.textContent = prompt; // Use textContent for safety
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'text-red-500 hover:text-red-700';
+        deleteBtn.dataset.index = index;
+        deleteBtn.textContent = 'Delete';
+
+        li.appendChild(span);
+        li.appendChild(deleteBtn);
         promptList.appendChild(li);
     });
     promptList.querySelectorAll('button').forEach(btn => {
@@ -260,7 +275,8 @@ async function sendToLLM() {
 
         if (result.success) {
             const llmText = result.content;
-            llmOutput.innerHTML = llmText.replace(/\n/g, '<br>');
+            llmOutput.style.whiteSpace = 'pre-wrap'; // Ensure multi-line formatting is preserved
+            llmOutput.textContent = llmText; // Use textContent to prevent XSS from LLM output
             sidebar.classList.remove('hidden');
         } else {
             throw new Error(result.error);
@@ -268,7 +284,8 @@ async function sendToLLM() {
 
     } catch (error) {
         console.error('Error in sendToLLM:', error);
-        llmOutput.innerHTML = `Error: ${error.message}.<br><br>Check your settings and ensure your local LLM server (like LM Studio) is running.`;
+        llmOutput.style.whiteSpace = 'pre-wrap';
+        llmOutput.textContent = `Error: ${error.message}.\n\nCheck your settings and ensure your local LLM server (like LM Studio) is running.`;
         sidebar.classList.remove('hidden');
     }
 }
@@ -276,7 +293,7 @@ async function sendToLLM() {
 // Sidebar Actions
 closeSidebar.addEventListener('click', () => {
     sidebar.classList.add('hidden');
-    llmOutput.innerHTML = '';
+    llmOutput.textContent = '';
 });
 
 exportBtn.addEventListener('click', async () => {
@@ -287,13 +304,14 @@ exportBtn.addEventListener('click', async () => {
 
 injectBtn.addEventListener('click', () => {
     const llmText = llmOutput.textContent;
+    const safeLlmText = JSON.stringify(llmText);
     const injectJs = `
     (function() {
       const selection = window.getSelection();
       if (selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
         range.deleteContents();
-        range.insertNode(document.createTextNode('${llmText.replace(/'/g, "\\'")}'));
+        range.insertNode(document.createTextNode(${safeLlmText}));
       }
     })();
   `;
