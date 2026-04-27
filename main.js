@@ -100,7 +100,12 @@ function createWindow() {
     }));
 
     ipcMain.on('open-auth', (event, authUrl) => {
-        shell.openExternal(authUrl);
+        // Security check: Ensure the URL is a string and uses http: or https: protocol
+        if (typeof authUrl === 'string' && (authUrl.startsWith('http:') || authUrl.startsWith('https:'))) {
+            shell.openExternal(authUrl);
+        } else {
+            console.warn('Blocked opening of potentially malicious URL:', authUrl);
+        }
     });
 
     ipcMain.handle('store-get', (event, key) => store.get(key));

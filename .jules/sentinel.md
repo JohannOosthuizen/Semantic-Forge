@@ -1,0 +1,4 @@
+## 2025-04-27 - Insecure Webview Isolation
+**Vulnerability:** The `<webview>` tag was configured to use the same `preload.js` as the main renderer process.
+**Learning:** This exposed sensitive internal APIs (like `saveFile`, `storeSet`, and `llmRequest`) to untrusted guest web content. A malicious website loaded in the browser could have executed `window.electronAPI.saveFile()` to overwrite arbitrary files on the user's system.
+**Prevention:** Never share preload scripts between the main window and guest `<webview>` tags. Guest content should be isolated and only given the minimum necessary privileges through a dedicated, restricted preload script if required at all. Use `contextIsolation: true` and `nodeIntegration: false` (which were already set, but the shared preload bypassed their protections).
