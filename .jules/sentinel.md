@@ -1,0 +1,4 @@
+## 2025-05-15 - Exposure of Internal APIs via Shared Preload Scripts
+**Vulnerability:** The application's `<webview>` tag was configured with the same `preload.js` as the main window. This script exposed sensitive Electron APIs (`saveFile`, `storeSet`, `llmRequest`) to the guest web content via `contextBridge`.
+**Learning:** In Electron, sharing a preload script between the main window and a `<webview>` can inadvertently grant untrusted guest content the same privileges as the main application process. Guest content should always be isolated unless specific, limited communication is required.
+**Prevention:** Remove unnecessary `preload` scripts from `<webview>` tags. If communication is needed, use a dedicated, minimal preload script that only exposes the absolute minimum functionality required for the guest content, and ensure strict IPC validation in the main process.
