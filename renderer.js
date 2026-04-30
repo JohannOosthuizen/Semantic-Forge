@@ -154,9 +154,10 @@ async function generateThemeFromLlm(userPrompt) {
 
 function applyCustomHtml(html) {
     if (!html) return;
+    // Security: Use JSON.stringify for safe string escaping in executeJavaScript
     const js = `
     (function() {
-      document.documentElement.innerHTML = '${html.replace(/\n/g, '').replace(/'/g, "\\'")}';
+      document.documentElement.innerHTML = ${JSON.stringify(html)};
     })();
   `;
     webview.executeJavaScript(js).catch(console.error);
@@ -164,12 +165,15 @@ function applyCustomHtml(html) {
 
 function applyCustomStyle(css) {
     if (!css) return;
+    // Security: Use JSON.stringify for safe string escaping and a unique ID to prevent style accumulation
+    const styleId = 'semantic-forge-style';
     const js = `
     (function() {
-      var style = document.createElement('style');
+      var style = document.getElementById(${JSON.stringify(styleId)}) || document.createElement('style');
+      style.id = ${JSON.stringify(styleId)};
       style.type = 'text/css';
-      style.innerHTML = '${css.replace(/\n/g, '').replace(/'/g, "\\'")}';
-      document.head.appendChild(style);
+      style.textContent = ${JSON.stringify(css)};
+      if (!style.parentElement) document.head.appendChild(style);
     })();
   `;
     webview.executeJavaScript(js).catch(console.error);
@@ -260,7 +264,9 @@ async function sendToLLM() {
 
         if (result.success) {
             const llmText = result.content;
-            llmOutput.innerHTML = llmText.replace(/\n/g, '<br>');
+            // Security: Use textContent to prevent XSS from AI-generated content
+            llmOutput.textContent = llmText;
+            llmOutput.style.whiteSpace = 'pre-wrap';
             sidebar.classList.remove('hidden');
         } else {
             throw new Error(result.error);
@@ -287,13 +293,14 @@ exportBtn.addEventListener('click', async () => {
 
 injectBtn.addEventListener('click', () => {
     const llmText = llmOutput.textContent;
+    // Security: Use JSON.stringify for safe string escaping
     const injectJs = `
     (function() {
       const selection = window.getSelection();
       if (selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
         range.deleteContents();
-        range.insertNode(document.createTextNode('${llmText.replace(/'/g, "\\'")}'));
+        range.insertNode(document.createTextNode(${JSON.stringify(llmText)}));
       }
     })();
   `;

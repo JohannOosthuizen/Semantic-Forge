@@ -1,0 +1,4 @@
+## 2025-04-30 - Insecure Preload Script Sharing in Webview
+**Vulnerability:** The `<webview>` tag was configured to use the same `preload.js` script as the main application window. This script exposed sensitive internal APIs (filesystem access, settings management) via `contextBridge`.
+**Learning:** Guest content in a `<webview>` should be considered untrusted. Sharing a privileged preload script with guest content allows any website visited in the browser to potentially call internal APIs, leading to Remote Code Execution (RCE) or sensitive data theft.
+**Prevention:** Never share a preload script between the main window and a `<webview>`. If a `<webview>` needs a preload script, it should be a dedicated, restricted version that only exposes the absolute minimum functionality required for the guest content to interact with the app.
