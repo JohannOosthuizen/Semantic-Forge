@@ -154,9 +154,10 @@ async function generateThemeFromLlm(userPrompt) {
 
 function applyCustomHtml(html) {
     if (!html) return;
+    // Security: Use JSON.stringify for safe escaping and set innerHTML on the guest page
     const js = `
     (function() {
-      document.documentElement.innerHTML = '${html.replace(/\n/g, '').replace(/'/g, "\\'")}';
+      document.documentElement.innerHTML = ${JSON.stringify(html)};
     })();
   `;
     webview.executeJavaScript(js).catch(console.error);
@@ -164,12 +165,17 @@ function applyCustomHtml(html) {
 
 function applyCustomStyle(css) {
     if (!css) return;
+    // Security: Use unique ID to prevent style accumulation and JSON.stringify for safe injection
     const js = `
     (function() {
-      var style = document.createElement('style');
-      style.type = 'text/css';
-      style.innerHTML = '${css.replace(/\n/g, '').replace(/'/g, "\\'")}';
-      document.head.appendChild(style);
+      let style = document.getElementById('semantic-forge-style');
+      if (!style) {
+        style = document.createElement('style');
+        style.id = 'semantic-forge-style';
+        style.type = 'text/css';
+        document.head.appendChild(style);
+      }
+      style.textContent = ${JSON.stringify(css)};
     })();
   `;
     webview.executeJavaScript(js).catch(console.error);
@@ -260,7 +266,8 @@ async function sendToLLM() {
 
         if (result.success) {
             const llmText = result.content;
-            llmOutput.innerHTML = llmText.replace(/\n/g, '<br>');
+            // Security: Use textContent for untrusted AI-generated content to prevent XSS
+            llmOutput.textContent = llmText;
             sidebar.classList.remove('hidden');
         } else {
             throw new Error(result.error);
@@ -268,7 +275,8 @@ async function sendToLLM() {
 
     } catch (error) {
         console.error('Error in sendToLLM:', error);
-        llmOutput.innerHTML = `Error: ${error.message}.<br><br>Check your settings and ensure your local LLM server (like LM Studio) is running.`;
+        // Security: Use textContent for error messages to prevent XSS from error details
+        llmOutput.textContent = `Error: ${error.message}. Check your settings and ensure your local LLM server (like LM Studio) is running.`;
         sidebar.classList.remove('hidden');
     }
 }
@@ -276,7 +284,7 @@ async function sendToLLM() {
 // Sidebar Actions
 closeSidebar.addEventListener('click', () => {
     sidebar.classList.add('hidden');
-    llmOutput.innerHTML = '';
+    llmOutput.textContent = '';
 });
 
 exportBtn.addEventListener('click', async () => {
@@ -287,13 +295,14 @@ exportBtn.addEventListener('click', async () => {
 
 injectBtn.addEventListener('click', () => {
     const llmText = llmOutput.textContent;
+    // Security: Use JSON.stringify for safe escaping when injecting content into guest webview
     const injectJs = `
     (function() {
       const selection = window.getSelection();
       if (selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
         range.deleteContents();
-        range.insertNode(document.createTextNode('${llmText.replace(/'/g, "\\'")}'));
+        range.insertNode(document.createTextNode(${JSON.stringify(llmText)}));
       }
     })();
   `;
