@@ -17,6 +17,10 @@
             height: calc(100vh - 3.5rem);
             border: none;
         }
+
+        #llm-output {
+            white-space: pre-wrap;
+        }
     </style>
 </head>
 <body class="bg-gray-100">
@@ -33,7 +37,8 @@
         </select>
         <button id="settings-btn" class="ml-2 px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600">Settings</button>
     </div>
-    <webview id="webview" src="https://www.google.com" preload="./preload.js" partition="persist:custombrowser"></webview>
+    <!-- Security: Removed preload="./preload.js" from webview to prevent guest content from accessing sensitive Electron APIs -->
+    <webview id="webview" src="https://www.google.com" partition="persist:custombrowser"></webview>
     <div id="llm-sidebar" class="fixed right-0 top-14 w-80 h-[calc(100vh-3.5rem)] bg-white shadow-lg p-4 overflow-y-auto hidden">
         <h3 class="text-lg font-bold">LLM Response</h3>
         <div id="llm-output" class="mt-2"></div>

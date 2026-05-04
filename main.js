@@ -100,7 +100,11 @@ function createWindow() {
     }));
 
     ipcMain.on('open-auth', (event, authUrl) => {
-        shell.openExternal(authUrl);
+        if (typeof authUrl === 'string' && (authUrl.startsWith('http://') || authUrl.startsWith('https://'))) {
+            shell.openExternal(authUrl);
+        } else {
+            console.error('Invalid auth URL attempt:', authUrl);
+        }
     });
 
     ipcMain.handle('store-get', (event, key) => store.get(key));
