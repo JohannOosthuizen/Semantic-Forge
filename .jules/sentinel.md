@@ -1,0 +1,4 @@
+## 2025-05-14 - Privileged Preload Isolation in Webviews
+**Vulnerability:** The `<webview>` tag was configured with a preload script (`preload="./preload.js"`) that exposed internal Electron APIs (via `contextBridge`) to untrusted guest web content.
+**Learning:** In Electron, attaching a preload script to a `<webview>` that contains privileged IPC handlers (like file system access or store manipulation) allows any website loaded in that webview to potentially execute those privileged actions if they can bypass context isolation or if the bridge is overly permissive.
+**Prevention:** Remove preload scripts from `<webview>` tags unless they are strictly necessary and specifically audited for guest content. Use separate, restricted preload scripts for guest content if interaction is required, and ensure the main application logic remains isolated from the guest environment.
