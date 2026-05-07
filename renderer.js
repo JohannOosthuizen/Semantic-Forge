@@ -154,9 +154,10 @@ async function generateThemeFromLlm(userPrompt) {
 
 function applyCustomHtml(html) {
     if (!html) return;
+    // Use JSON.stringify to safely escape the string for injection
     const js = `
     (function() {
-      document.documentElement.innerHTML = '${html.replace(/\n/g, '').replace(/'/g, "\\'")}';
+      document.documentElement.innerHTML = ${JSON.stringify(html)};
     })();
   `;
     webview.executeJavaScript(js).catch(console.error);
@@ -164,11 +165,12 @@ function applyCustomHtml(html) {
 
 function applyCustomStyle(css) {
     if (!css) return;
+    // Use JSON.stringify to safely escape the string for injection
     const js = `
     (function() {
       var style = document.createElement('style');
       style.type = 'text/css';
-      style.innerHTML = '${css.replace(/\n/g, '').replace(/'/g, "\\'")}';
+      style.innerHTML = ${JSON.stringify(css)};
       document.head.appendChild(style);
     })();
   `;
@@ -260,7 +262,9 @@ async function sendToLLM() {
 
         if (result.success) {
             const llmText = result.content;
-            llmOutput.innerHTML = llmText.replace(/\n/g, '<br>');
+            // Use textContent instead of innerHTML to prevent XSS from AI-generated content
+            llmOutput.textContent = llmText;
+            llmOutput.style.whiteSpace = 'pre-wrap';
             sidebar.classList.remove('hidden');
         } else {
             throw new Error(result.error);
@@ -287,13 +291,14 @@ exportBtn.addEventListener('click', async () => {
 
 injectBtn.addEventListener('click', () => {
     const llmText = llmOutput.textContent;
+    // Use JSON.stringify to safely escape the string for injection
     const injectJs = `
     (function() {
       const selection = window.getSelection();
       if (selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
         range.deleteContents();
-        range.insertNode(document.createTextNode('${llmText.replace(/'/g, "\\'")}'));
+        range.insertNode(document.createTextNode(${JSON.stringify(llmText)}));
       }
     })();
   `;
