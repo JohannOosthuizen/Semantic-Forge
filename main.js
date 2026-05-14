@@ -100,17 +100,42 @@ function createWindow() {
     }));
 
     ipcMain.on('open-auth', (event, authUrl) => {
-        shell.openExternal(authUrl);
+        // Validate URL to prevent non-http(s) schemes
+        if (typeof authUrl === 'string' && (authUrl.startsWith('http://') || authUrl.startsWith('https://'))) {
+            shell.openExternal(authUrl);
+        } else {
+            console.error('Blocked potentially malicious external URL:', authUrl);
+        }
     });
 
-    ipcMain.handle('store-get', (event, key) => store.get(key));
-    ipcMain.on('store-set', (event, key, value) => store.set(key, value));
+    ipcMain.handle('store-get', (event, key) => {
+        // Prevent webview from reading settings
+        if (event.sender.getType() === 'browser' || event.sender.getType() === 'window') {
+            return store.get(key);
+        }
+        return null;
+    });
+
+    ipcMain.on('store-set', (event, key, value) => {
+        // Prevent webview from modifying settings
+        if (event.sender.getType() === 'browser' || event.sender.getType() === 'window') {
+            store.set(key, value);
+        }
+    });
 
     ipcMain.handle('show-save-dialog', async (event, options) => {
-        return await dialog.showSaveDialog(options);
+        // Prevent webview from triggering save dialogs
+        if (event.sender.getType() === 'browser' || event.sender.getType() === 'window') {
+            return await dialog.showSaveDialog(options);
+        }
+        return { canceled: true };
     });
 
     ipcMain.handle('save-file', async (event, content, filePath) => {
+        // Prevent webview from saving files
+        if (event.sender.getType() !== 'browser' && event.sender.getType() !== 'window') {
+            return { success: false, error: 'Unauthorized sender' };
+        }
         try {
             await fs.writeFile(filePath, content);
             return { success: true };
