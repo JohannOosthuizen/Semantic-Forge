@@ -156,7 +156,7 @@ function applyCustomHtml(html) {
     if (!html) return;
     const js = `
     (function() {
-      document.documentElement.innerHTML = '${html.replace(/\n/g, '').replace(/'/g, "\\'")}';
+      document.documentElement.innerHTML = ${JSON.stringify(html)};
     })();
   `;
     webview.executeJavaScript(js).catch(console.error);
@@ -167,8 +167,11 @@ function applyCustomStyle(css) {
     const js = `
     (function() {
       var style = document.createElement('style');
+      style.id = 'semantic-forge-style';
       style.type = 'text/css';
-      style.innerHTML = '${css.replace(/\n/g, '').replace(/'/g, "\\'")}';
+      style.textContent = ${JSON.stringify(css)};
+      const oldStyle = document.getElementById('semantic-forge-style');
+      if (oldStyle) oldStyle.remove();
       document.head.appendChild(style);
     })();
   `;
@@ -210,8 +213,19 @@ function loadPromptList() {
     promptList.innerHTML = '';
     userPrompts.forEach((prompt, index) => {
         const li = document.createElement('li');
-        li.className = 'flex justify-between mb-1';
-        li.innerHTML = `<span>${prompt}</span><button class="text-red-500 hover:text-red-700" data-index="${index}">Delete</button>`;
+        li.className = 'flex justify-between mb-1 items-center border-b pb-1';
+
+        const span = document.createElement('span');
+        span.textContent = prompt;
+        span.className = 'truncate mr-2';
+
+        const btn = document.createElement('button');
+        btn.textContent = 'Delete';
+        btn.className = 'text-red-500 hover:text-red-700 flex-shrink-0';
+        btn.dataset.index = index;
+
+        li.appendChild(span);
+        li.appendChild(btn);
         promptList.appendChild(li);
     });
     promptList.querySelectorAll('button').forEach(btn => {
@@ -260,7 +274,7 @@ async function sendToLLM() {
 
         if (result.success) {
             const llmText = result.content;
-            llmOutput.innerHTML = llmText.replace(/\n/g, '<br>');
+            llmOutput.textContent = llmText;
             sidebar.classList.remove('hidden');
         } else {
             throw new Error(result.error);
@@ -268,7 +282,7 @@ async function sendToLLM() {
 
     } catch (error) {
         console.error('Error in sendToLLM:', error);
-        llmOutput.innerHTML = `Error: ${error.message}.<br><br>Check your settings and ensure your local LLM server (like LM Studio) is running.`;
+        llmOutput.textContent = `Error: ${error.message}.\n\nCheck your settings and ensure your local LLM server (like LM Studio) is running.`;
         sidebar.classList.remove('hidden');
     }
 }
@@ -293,7 +307,7 @@ injectBtn.addEventListener('click', () => {
       if (selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
         range.deleteContents();
-        range.insertNode(document.createTextNode('${llmText.replace(/'/g, "\\'")}'));
+        range.insertNode(document.createTextNode(${JSON.stringify(llmText)}));
       }
     })();
   `;

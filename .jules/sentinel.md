@@ -1,0 +1,4 @@
+## 2025-05-15 - Improper Webview Isolation and IPC Vulnerability
+**Vulnerability:** The `<webview>` tag was configured with the same `preload.js` as the main window, exposing sensitive Electron APIs (exposed via `contextBridge`) to untrusted guest web content. Additionally, IPC handlers in the main process did not verify the sender, allowing a compromised webview to perform sensitive operations like reading/writing local files and accessing the LLM API.
+**Learning:** Electron applications must explicitly distinguish between IPC requests from the main application window and those from guest content. Trusting the presence of a `contextBridge` is insufficient if that bridge is unintentionally shared with untrusted contexts.
+**Prevention:** Always verify `event.sender.getType()` in the main process IPC handlers. Avoid sharing preload scripts between the main window and webviews unless strictly necessary and carefully audited.
