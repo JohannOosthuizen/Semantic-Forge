@@ -156,7 +156,7 @@ function applyCustomHtml(html) {
     if (!html) return;
     const js = `
     (function() {
-      document.documentElement.innerHTML = '${html.replace(/\n/g, '').replace(/'/g, "\\'")}';
+      document.documentElement.innerHTML = ${JSON.stringify(html)};
     })();
   `;
     webview.executeJavaScript(js).catch(console.error);
@@ -166,10 +166,14 @@ function applyCustomStyle(css) {
     if (!css) return;
     const js = `
     (function() {
-      var style = document.createElement('style');
-      style.type = 'text/css';
-      style.innerHTML = '${css.replace(/\n/g, '').replace(/'/g, "\\'")}';
-      document.head.appendChild(style);
+      var style = document.getElementById('semantic-forge-style');
+      if (!style) {
+        style = document.createElement('style');
+        style.id = 'semantic-forge-style';
+        style.type = 'text/css';
+        document.head.appendChild(style);
+      }
+      style.textContent = ${JSON.stringify(css)};
     })();
   `;
     webview.executeJavaScript(js).catch(console.error);
@@ -211,7 +215,17 @@ function loadPromptList() {
     userPrompts.forEach((prompt, index) => {
         const li = document.createElement('li');
         li.className = 'flex justify-between mb-1';
-        li.innerHTML = `<span>${prompt}</span><button class="text-red-500 hover:text-red-700" data-index="${index}">Delete</button>`;
+
+        const span = document.createElement('span');
+        span.textContent = prompt;
+        li.appendChild(span);
+
+        const btn = document.createElement('button');
+        btn.className = 'text-red-500 hover:text-red-700';
+        btn.dataset.index = index;
+        btn.textContent = 'Delete';
+        li.appendChild(btn);
+
         promptList.appendChild(li);
     });
     promptList.querySelectorAll('button').forEach(btn => {
@@ -260,7 +274,8 @@ async function sendToLLM() {
 
         if (result.success) {
             const llmText = result.content;
-            llmOutput.innerHTML = llmText.replace(/\n/g, '<br>');
+            llmOutput.textContent = llmText;
+            llmOutput.style.whiteSpace = 'pre-wrap';
             sidebar.classList.remove('hidden');
         } else {
             throw new Error(result.error);
@@ -293,7 +308,7 @@ injectBtn.addEventListener('click', () => {
       if (selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
         range.deleteContents();
-        range.insertNode(document.createTextNode('${llmText.replace(/'/g, "\\'")}'));
+        range.insertNode(document.createTextNode(${JSON.stringify(llmText)}));
       }
     })();
   `;
