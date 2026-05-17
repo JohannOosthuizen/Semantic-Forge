@@ -33,10 +33,10 @@
         </select>
         <button id="settings-btn" class="ml-2 px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600">Settings</button>
     </div>
-    <webview id="webview" src="https://www.google.com" preload="./preload.js" partition="persist:custombrowser"></webview>
+    <webview id="webview" src="https://www.google.com" partition="persist:custombrowser"></webview>
     <div id="llm-sidebar" class="fixed right-0 top-14 w-80 h-[calc(100vh-3.5rem)] bg-white shadow-lg p-4 overflow-y-auto hidden">
         <h3 class="text-lg font-bold">LLM Response</h3>
-        <div id="llm-output" class="mt-2"></div>
+        <div id="llm-output" class="mt-2 text-sm whitespace-pre-wrap"></div>
         <button id="inject-rewrite" class="mt-2 px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600">Inject Rewrite</button>
         <button id="export-response" class="mt-2 px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600">Export</button>
         <button id="close-sidebar" class="mt-2 px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600">Close</button>
