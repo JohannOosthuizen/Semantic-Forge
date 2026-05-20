@@ -1,0 +1,4 @@
+## 2025-05-14 - Harden IPC and Webview Isolation
+**Vulnerability:** The `<webview>` tag in `index.html` was configured with the same `preload.js` as the main window, and IPC handlers in `main.js` did not validate the sender. This allowed guest content in the webview to potentially access sensitive IPC APIs (store access, file saving, LLM requests). Additionally, `shell.openExternal` lacked protocol validation.
+**Learning:** In Electron, `<webview>` tags can inherit preload scripts which, if not carefully managed, can expose internal IPC channels to untrusted remote content. IPC handlers must always verify `event.sender` to ensure they only respond to trusted frames.
+**Prevention:** 1. Do not use the same preload script for guest webviews and the main window. 2. Implement a `validateSender` helper to reject IPC messages from webviews. 3. Validate all inputs to sensitive Electron APIs like `shell.openExternal`.
