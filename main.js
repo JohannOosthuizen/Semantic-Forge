@@ -11,6 +11,18 @@ const util = require('util');
 
 const store = new Store();
 
+/**
+ * Security Helper: Validates that IPC messages originate from the main application window
+ * and not from guest content in a webview.
+ */
+function validateSender(event) {
+    if (event.sender.getType() === 'webview') {
+        console.error(`[Security] Blocked IPC request from unauthorized sender type: ${event.sender.getType()}`);
+        return false;
+    }
+    return true;
+}
+
 // Helper function for Markdown conversion
 function convertToMarkdown(htmlContent, useDocling) {
     return new Promise((resolve, reject) => {
@@ -100,33 +112,50 @@ function createWindow() {
     }));
 
     ipcMain.on('open-auth', (event, authUrl) => {
-        shell.openExternal(authUrl);
+        if (!validateSender(event)) return;
+        // Validate URL protocol to prevent local file execution or other URI schemes
+        if (typeof authUrl === 'string' && (authUrl.startsWith('http://') || authUrl.startsWith('https://'))) {
+            shell.openExternal(authUrl);
+        } else {
+            console.error(`[Security] Blocked attempt to open unauthorized URL: ${authUrl}`);
+        }
     });
 
-    ipcMain.handle('store-get', (event, key) => store.get(key));
-    ipcMain.on('store-set', (event, key, value) => store.set(key, value));
+    ipcMain.handle('store-get', (event, key) => {
+        if (!validateSender(event)) return null;
+        return store.get(key);
+    });
+
+    ipcMain.on('store-set', (event, key, value) => {
+        if (!validateSender(event)) return;
+        store.set(key, value);
+    });
 
     ipcMain.handle('show-save-dialog', async (event, options) => {
+        if (!validateSender(event)) return { canceled: true };
         return await dialog.showSaveDialog(options);
     });
 
     ipcMain.handle('save-file', async (event, content, filePath) => {
+        if (!validateSender(event)) return { success: false, error: 'Unauthorized' };
         try {
             await fs.writeFile(filePath, content);
             return { success: true };
         } catch (error) {
             console.error('Failed to save file:', error);
-            return { success: false, error: error.message };
+            return { success: false }; // Don't leak full error message
         }
     });
 
     // IPC handler for Markdown conversion
     ipcMain.handle('convert-to-markdown', async (event, html, useDocling) => {
+        if (!validateSender(event)) return '';
         return await convertToMarkdown(html, useDocling);
     });
 
     // IPC handler for LLM requests
     ipcMain.handle('llm-request', async (event, inputContent, isThemePrompt) => {
+        if (!validateSender(event)) return { success: false, error: 'Unauthorized' };
         let llmEndpoint = store.get('llmEndpoint', 'https://api.openai.com/v1');
         const llmModel = store.get('llmModel', 'gpt-4');
         const apiKey = store.get('apiKey', 'not-set');
