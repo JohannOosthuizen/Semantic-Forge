@@ -1,0 +1,4 @@
+## 2026-05-21 - [IPC Sender Validation in Electron]
+**Vulnerability:** Lack of IPC sender validation allowed guest content in `<webview>` tags to invoke sensitive IPC handlers (filesystem access, LLM requests with API keys, and configuration store).
+**Learning:** In Electron, `ipcMain` handlers do not automatically distinguish between the main renderer window and guest content like webviews. Without explicit validation of `event.sender.getType()`, any guest content can potentially execute privileged operations if it can guess the IPC channel names.
+**Prevention:** Always implement a validation helper (e.g., `validateSender`) that checks `event.sender.getType()` and use it in all sensitive `ipcMain` handlers. Avoid leaking internal error details (like stack traces or paths) back to the renderer.
