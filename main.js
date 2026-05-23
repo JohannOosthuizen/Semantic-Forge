@@ -11,6 +11,9 @@ const util = require('util');
 
 const store = new Store();
 
+// Track paths authorized for writing via native dialogs
+const authorizedPaths = new Set();
+
 // Helper function for Markdown conversion
 function convertToMarkdown(htmlContent, useDocling) {
     return new Promise((resolve, reject) => {
@@ -77,6 +80,18 @@ finally:
 }
 
 
+/**
+ * Validates the sender of an IPC message.
+ * Ensures the request comes from the main window and not a guest <webview>.
+ */
+function validateSender(event) {
+    if (event.sender.getType() === 'webview') {
+        console.error(`Blocked IPC message from unauthorized sender type: ${event.sender.getType()}`);
+        return false;
+    }
+    return true;
+}
+
 function createWindow() {
     const win = new BrowserWindow({
         width: 1200,
@@ -94,39 +109,71 @@ function createWindow() {
     session.defaultSession.clearCache().catch(console.error);
     session.defaultSession.clearStorageData().catch(console.error);
 
-    ipcMain.handle('restore-session', () => ({
-        lastUrl: store.get('lastUrl', 'https://www.google.com'),
-        bookmarks: store.get('bookmarks', []),
-    }));
+    ipcMain.handle('restore-session', (event) => {
+        if (!validateSender(event)) throw new Error('Unauthorized');
+        return {
+            lastUrl: store.get('lastUrl', 'https://www.google.com'),
+            bookmarks: store.get('bookmarks', []),
+        };
+    });
 
     ipcMain.on('open-auth', (event, authUrl) => {
+        if (!validateSender(event)) return;
+        if (typeof authUrl !== 'string' || !authUrl.match(/^https?:\/\//)) {
+            console.error('Blocked attempt to open unauthorized URL protocol or type.');
+            return;
+        }
         shell.openExternal(authUrl);
     });
 
-    ipcMain.handle('store-get', (event, key) => store.get(key));
-    ipcMain.on('store-set', (event, key, value) => store.set(key, value));
+    ipcMain.handle('store-get', (event, key) => {
+        if (!validateSender(event)) throw new Error('Unauthorized');
+        return store.get(key);
+    });
+    ipcMain.on('store-set', (event, key, value) => {
+        if (!validateSender(event)) return;
+        store.set(key, value);
+    });
 
     ipcMain.handle('show-save-dialog', async (event, options) => {
-        return await dialog.showSaveDialog(options);
+        if (!validateSender(event)) throw new Error('Unauthorized');
+        const result = await dialog.showSaveDialog(options);
+        if (result.filePath) {
+            authorizedPaths.add(result.filePath);
+        }
+        return result;
     });
 
     ipcMain.handle('save-file', async (event, content, filePath) => {
+        if (!validateSender(event)) throw new Error('Unauthorized');
+
+        // Security: Only allow writing to paths that were explicitly chosen by the user via a dialog
+        if (!authorizedPaths.has(filePath)) {
+            console.error(`Blocked unauthorized write attempt to path: ${filePath}`);
+            return { success: false, error: 'Unauthorized file path' };
+        }
+
         try {
             await fs.writeFile(filePath, content);
             return { success: true };
         } catch (error) {
             console.error('Failed to save file:', error);
-            return { success: false, error: error.message };
+            return { success: false, error: 'Failed to save file' };
+        } finally {
+            // Remove authorization after write attempt to keep permissions narrow
+            authorizedPaths.delete(filePath);
         }
     });
 
     // IPC handler for Markdown conversion
     ipcMain.handle('convert-to-markdown', async (event, html, useDocling) => {
+        if (!validateSender(event)) throw new Error('Unauthorized');
         return await convertToMarkdown(html, useDocling);
     });
 
     // IPC handler for LLM requests
     ipcMain.handle('llm-request', async (event, inputContent, isThemePrompt) => {
+        if (!validateSender(event)) throw new Error('Unauthorized');
         let llmEndpoint = store.get('llmEndpoint', 'https://api.openai.com/v1');
         const llmModel = store.get('llmModel', 'gpt-4');
         const apiKey = store.get('apiKey', 'not-set');
@@ -154,7 +201,7 @@ function createWindow() {
 
         } catch (error) {
             console.error('LLM Request Error:', error);
-            return { success: false, error: error.message };
+            return { success: false, error: 'LLM request failed' };
         }
     });
 }
