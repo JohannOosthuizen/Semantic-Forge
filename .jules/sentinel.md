@@ -1,0 +1,4 @@
+## 2025-05-24 - Electron IPC and Renderer Hardening
+**Vulnerability:** Guest content in `<webview>` could potentially spoof IPC messages to the main process if not properly isolated, and LLM-generated content was rendered using `innerHTML`, creating an XSS risk.
+**Learning:** Even with `contextIsolation: true`, the main process must still verify the sender of IPC messages (via `event.sender.getType()`) to ensure they originate from the trusted renderer and not from guest web content. Furthermore, UI sinks for AI-generated data must use `textContent` to avoid XSS from untrusted model outputs.
+**Prevention:** Always validate `event.sender` in `ipcMain` handlers and use `textContent` for rendering any dynamic content in the frontend. Remove `preload` scripts from `<webview>` if they are not strictly necessary for guest content.
