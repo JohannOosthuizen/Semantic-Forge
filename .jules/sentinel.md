@@ -1,0 +1,4 @@
+## 2025-05-25 - Electron IPC Sender Validation & Path Authorization
+**Vulnerability:** IPC handlers in `main.js` lacked sender validation, potentially allowing guest content in `<webview>` to trigger sensitive operations (filesystem writes, store access). Additionally, the `save-file` handler allowed arbitrary file writes without verifying user intent.
+**Learning:** In Electron, `webview` tags can send IPC messages. Without explicit `event.sender.getType()` checks, these guest processes can compromise the host application. Capability-based security (tracking authorized paths from `showSaveDialog`) is necessary to prevent arbitrary filesystem access even if the renderer is compromised.
+**Prevention:** Always implement `validateSender` for IPC handlers and use an "authorized paths" Set to gate filesystem operations to only those files explicitly selected by the user via native dialogs.
