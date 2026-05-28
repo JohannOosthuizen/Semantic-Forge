@@ -1,0 +1,4 @@
+## 2025-05-28 - IPC and File System Hardening
+**Vulnerability:** Guest content in `<webview>` could potentially spoof IPC messages to access privileged Electron APIs (like `electron-store` or local file writes). Additionally, the `save-file` IPC handler allowed arbitrary file writes without path verification.
+**Learning:** Even with `contextIsolation` enabled, it's critical to verify the `event.sender` in the main process for every IPC handler when using `<webview>`, as guest content can trigger IPCs if the preload script or bridge is shared or misconfigured.
+**Prevention:** Implement a `validateSender` helper in the main process to check `event.sender.getType() === 'browserWindow'`. Use an `authorizedPaths` Set to restrict file writes only to paths explicitly selected by the user via `dialog.showSaveDialog`.
