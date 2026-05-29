@@ -17,6 +17,9 @@
     "url": "https://github.com/JohannOosthuizen/Semantic-Forge/issues"
   },
   "homepage": "https://github.com/JohannOosthuizen/Semantic-Forge#readme",
+  "devDependencies": {
+    "playwright-core": "^1.60.0"
+  },
   "dependencies": {
     "@electron/remote": "^2.1.3",
     "axios": "^1.12.2",
