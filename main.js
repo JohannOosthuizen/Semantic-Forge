@@ -11,6 +11,20 @@ const util = require('util');
 
 const store = new Store();
 
+// Track paths authorized by the user via the save dialog
+const authorizedPaths = new Set();
+
+/**
+ * Validates that the IPC message originated from the main application window
+ * and not from guest content in a <webview>.
+ */
+function validateSender(event) {
+    if (event.sender.getType() === 'webview') {
+        console.error(`Blocked IPC message from unauthorized sender type: ${event.sender.getType()}`);
+        throw new Error('Unauthorized IPC request');
+    }
+}
+
 // Helper function for Markdown conversion
 function convertToMarkdown(htmlContent, useDocling) {
     return new Promise((resolve, reject) => {
@@ -94,39 +108,73 @@ function createWindow() {
     session.defaultSession.clearCache().catch(console.error);
     session.defaultSession.clearStorageData().catch(console.error);
 
-    ipcMain.handle('restore-session', () => ({
-        lastUrl: store.get('lastUrl', 'https://www.google.com'),
-        bookmarks: store.get('bookmarks', []),
-    }));
-
-    ipcMain.on('open-auth', (event, authUrl) => {
-        shell.openExternal(authUrl);
+    ipcMain.handle('restore-session', (event) => {
+        validateSender(event);
+        return {
+            lastUrl: store.get('lastUrl', 'https://www.google.com'),
+            bookmarks: store.get('bookmarks', []),
+        };
     });
 
-    ipcMain.handle('store-get', (event, key) => store.get(key));
-    ipcMain.on('store-set', (event, key, value) => store.set(key, value));
+    ipcMain.on('open-auth', (event, authUrl) => {
+        validateSender(event);
+        try {
+            const url = new URL(authUrl);
+            // Strictly allow only http and https protocols for external authentication
+            if (url.protocol === 'http:' || url.protocol === 'https:') {
+                shell.openExternal(authUrl);
+            } else {
+                console.error(`Blocked unauthorized protocol in open-auth: ${url.protocol}`);
+            }
+        } catch (error) {
+            console.error('Invalid URL in open-auth:', authUrl);
+        }
+    });
+
+    ipcMain.handle('store-get', (event, key) => {
+        validateSender(event);
+        return store.get(key);
+    });
+    ipcMain.on('store-set', (event, key, value) => {
+        validateSender(event);
+        store.set(key, value);
+    });
 
     ipcMain.handle('show-save-dialog', async (event, options) => {
-        return await dialog.showSaveDialog(options);
+        validateSender(event);
+        const result = await dialog.showSaveDialog(options);
+        if (result.filePath) {
+            authorizedPaths.add(result.filePath);
+        }
+        return result;
     });
 
     ipcMain.handle('save-file', async (event, content, filePath) => {
+        validateSender(event);
+
+        if (!authorizedPaths.has(filePath)) {
+            console.error('Unauthorized file write attempt:', filePath);
+            return { success: false, error: 'Unauthorized path' };
+        }
+
         try {
             await fs.writeFile(filePath, content);
             return { success: true };
         } catch (error) {
             console.error('Failed to save file:', error);
-            return { success: false, error: error.message };
+            return { success: false, error: 'Failed to save file' }; // Secure error message
         }
     });
 
     // IPC handler for Markdown conversion
     ipcMain.handle('convert-to-markdown', async (event, html, useDocling) => {
+        validateSender(event);
         return await convertToMarkdown(html, useDocling);
     });
 
     // IPC handler for LLM requests
     ipcMain.handle('llm-request', async (event, inputContent, isThemePrompt) => {
+        validateSender(event);
         let llmEndpoint = store.get('llmEndpoint', 'https://api.openai.com/v1');
         const llmModel = store.get('llmModel', 'gpt-4');
         const apiKey = store.get('apiKey', 'not-set');
