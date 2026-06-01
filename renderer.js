@@ -260,7 +260,8 @@ async function sendToLLM() {
 
         if (result.success) {
             const llmText = result.content;
-            llmOutput.innerHTML = llmText.replace(/\n/g, '<br>');
+            // Security: use textContent to prevent XSS from LLM content
+            llmOutput.textContent = llmText;
             sidebar.classList.remove('hidden');
         } else {
             throw new Error(result.error);
@@ -268,7 +269,8 @@ async function sendToLLM() {
 
     } catch (error) {
         console.error('Error in sendToLLM:', error);
-        llmOutput.innerHTML = `Error: ${error.message}.<br><br>Check your settings and ensure your local LLM server (like LM Studio) is running.`;
+        // Security: use textContent to prevent XSS from error messages
+        llmOutput.textContent = `Error: ${error.message}.\n\nCheck your settings and ensure your local LLM server (like LM Studio) is running.`;
         sidebar.classList.remove('hidden');
     }
 }
@@ -276,7 +278,7 @@ async function sendToLLM() {
 // Sidebar Actions
 closeSidebar.addEventListener('click', () => {
     sidebar.classList.add('hidden');
-    llmOutput.innerHTML = '';
+    llmOutput.textContent = '';
 });
 
 exportBtn.addEventListener('click', async () => {
