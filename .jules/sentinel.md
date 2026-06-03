@@ -1,0 +1,4 @@
+## 2025-05-14 - Guest-to-Host Isolation via IPC Sender Validation
+**Vulnerability:** Privileged IPC handlers in the main process (filesystem access, LLM requests, store access) were accessible to any renderer process, including guest content within a `<webview>`.
+**Learning:** Electron's `ipcMain` handlers do not automatically distinguish between the main application window and guest content in a `<webview>`. If a preload script is assigned to a webview, or if isolation is weak, guest content can potentially spoof or trigger IPC messages to perform unauthorized actions.
+**Prevention:** Implement a `validateSender` utility in the main process that verifies `event.sender.getType() !== 'webview'` for all sensitive IPC handlers. Ensure that `<webview>` tags do not share the main application's preload script unless strictly necessary and with extreme caution.
