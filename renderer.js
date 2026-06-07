@@ -260,7 +260,10 @@ async function sendToLLM() {
 
         if (result.success) {
             const llmText = result.content;
-            llmOutput.innerHTML = llmText.replace(/\n/g, '<br>');
+            // Use textContent to prevent XSS.
+            // Preserve line breaks via CSS white-space: pre-wrap on the element.
+            llmOutput.textContent = llmText;
+            llmOutput.style.whiteSpace = 'pre-wrap';
             sidebar.classList.remove('hidden');
         } else {
             throw new Error(result.error);
