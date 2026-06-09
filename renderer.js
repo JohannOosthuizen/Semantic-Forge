@@ -154,9 +154,10 @@ async function generateThemeFromLlm(userPrompt) {
 
 function applyCustomHtml(html) {
     if (!html) return;
+    // Safely apply HTML by using JSON.stringify for escaping
     const js = `
     (function() {
-      document.documentElement.innerHTML = '${html.replace(/\n/g, '').replace(/'/g, "\\'")}';
+      document.documentElement.innerHTML = ${JSON.stringify(html)};
     })();
   `;
     webview.executeJavaScript(js).catch(console.error);
@@ -164,11 +165,12 @@ function applyCustomHtml(html) {
 
 function applyCustomStyle(css) {
     if (!css) return;
+    // Safely apply CSS by using JSON.stringify for escaping
     const js = `
     (function() {
       var style = document.createElement('style');
       style.type = 'text/css';
-      style.innerHTML = '${css.replace(/\n/g, '').replace(/'/g, "\\'")}';
+      style.innerHTML = ${JSON.stringify(css)};
       document.head.appendChild(style);
     })();
   `;
@@ -260,7 +262,7 @@ async function sendToLLM() {
 
         if (result.success) {
             const llmText = result.content;
-            llmOutput.innerHTML = llmText.replace(/\n/g, '<br>');
+            llmOutput.textContent = llmText;
             sidebar.classList.remove('hidden');
         } else {
             throw new Error(result.error);
@@ -268,7 +270,7 @@ async function sendToLLM() {
 
     } catch (error) {
         console.error('Error in sendToLLM:', error);
-        llmOutput.innerHTML = `Error: ${error.message}.<br><br>Check your settings and ensure your local LLM server (like LM Studio) is running.`;
+        llmOutput.textContent = `Error: ${error.message}.\n\nCheck your settings and ensure your local LLM server (like LM Studio) is running.`;
         sidebar.classList.remove('hidden');
     }
 }
@@ -276,7 +278,7 @@ async function sendToLLM() {
 // Sidebar Actions
 closeSidebar.addEventListener('click', () => {
     sidebar.classList.add('hidden');
-    llmOutput.innerHTML = '';
+    llmOutput.textContent = '';
 });
 
 exportBtn.addEventListener('click', async () => {
@@ -287,13 +289,14 @@ exportBtn.addEventListener('click', async () => {
 
 injectBtn.addEventListener('click', () => {
     const llmText = llmOutput.textContent;
+    // Safely inject rewritten text by using JSON.stringify for escaping
     const injectJs = `
     (function() {
       const selection = window.getSelection();
       if (selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
         range.deleteContents();
-        range.insertNode(document.createTextNode('${llmText.replace(/'/g, "\\'")}'));
+        range.insertNode(document.createTextNode(${JSON.stringify(llmText)}));
       }
     })();
   `;
