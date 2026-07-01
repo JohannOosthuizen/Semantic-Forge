@@ -1,0 +1,4 @@
+## 2026-06-26 - [IPC Sender Validation and Webview Isolation]
+**Vulnerability:** Privileged IPC handlers in Electron were accessible to guest content in a `<webview>` because `event.sender.getType()` was not validated, and the webview was unnecessarily configured with a `preload` script.
+**Learning:** In Electron, all `ipcMain` handlers are shared across the entire application context. If a `<webview>` is used to load untrusted third-party websites, those websites can potentially exploit vulnerabilities in the Electron framework or the application's bridge to trigger IPC events.
+**Prevention:** Always implement a `validateSender` check in `ipcMain` handlers to ensure they only respond to requests from the main application window (`event.sender.getType() !== 'webview'`). Additionally, follow the principle of least privilege by removing `preload` scripts from webviews that only need to display guest content.
