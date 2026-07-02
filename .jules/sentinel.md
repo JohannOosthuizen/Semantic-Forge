@@ -1,0 +1,4 @@
+## 2026-06-26 - [Critical] IPC Handler Exposure and Webview Isolation
+**Vulnerability:** IPC handlers in the main process were accessible to guest content in `<webview>` because of missing sender validation and a shared preload script. Additionally, user-controlled data (LLM output and prompts) were rendered using `innerHTML`, leading to XSS.
+**Learning:** In Electron, all IPC handlers are global to the process. If a `<webview>` has a preload script that exposes IPC-calling functions, OR if it can spoof the sender, it can trigger privileged actions (like `save-file` or `llm-request`).
+**Prevention:** Always use `event.sender.getType() !== 'webview'` validation in IPC handlers. Avoid `innerHTML` for any dynamic content; use `textContent` and CSS (`white-space: pre-wrap`) for formatting instead. Remove `preload` from `<webview>` unless absolutely necessary and carefully audited.
