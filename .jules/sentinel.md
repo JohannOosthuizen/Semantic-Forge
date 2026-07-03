@@ -1,0 +1,4 @@
+## 2026-06-26 - Electron IPC and Webview Isolation
+**Vulnerability:** Guest content in `<webview>` could access privileged Electron APIs and trigger main-process IPC handlers because `preload.js` was shared and IPC handlers lacked sender validation.
+**Learning:** In Electron, privileged IPC handlers are global to the process. If a `<webview>` has a preload script that exposes `ipcRenderer`, or if it shares the main window's preload, it can send messages to any `ipcMain.handle` or `ipcMain.on` listener.
+**Prevention:** Always validate the sender of IPC messages using `event.sender.getType() !== 'webview'` for privileged operations. Ensure `<webview>` tags do not share the application's main preload script. Use `textContent` and `white-space: pre-wrap` for safe rendering of untrusted LLM/user content instead of `innerHTML`.
