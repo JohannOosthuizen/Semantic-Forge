@@ -1,0 +1,4 @@
+## 2026-06-26 - [CRITICAL] Electron IPC Spawning from Webview
+**Vulnerability:** Privileged IPC handlers (file system access, LLM requests) were accessible from guest web content inside a `<webview>` tag because the tag was incorrectly configured with the main application's preload script and lacked sender validation in the main process.
+**Learning:** In Electron, IPC handlers are shared across the process. If a `<webview>` is granted a preload script that exposes IPC-wrapped APIs, or if it can otherwise trigger IPC, it can bypass the intended sandbox. Sender verification is not automatic.
+**Prevention:** Always implement a `validateSender` check using `event.sender.getType() !== 'webview'` for every sensitive IPC handler. Never provide a preload script to a `<webview>` that contains privileged APIs or allows access to `ipcRenderer`.
