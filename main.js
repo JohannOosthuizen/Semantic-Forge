@@ -11,6 +11,13 @@ const util = require('util');
 
 const store = new Store();
 
+// Security helper to prevent IPC from webview
+function validateSender(event) {
+    if (event.sender.getType() === 'webview') {
+        throw new Error('Unauthorized IPC sender');
+    }
+}
+
 // Helper function for Markdown conversion
 function convertToMarkdown(htmlContent, useDocling) {
     return new Promise((resolve, reject) => {
@@ -100,33 +107,53 @@ function createWindow() {
     }));
 
     ipcMain.on('open-auth', (event, authUrl) => {
-        shell.openExternal(authUrl);
+        validateSender(event);
+        try {
+            const parsedUrl = new URL(authUrl);
+            if (['http:', 'https:'].includes(parsedUrl.protocol)) {
+                shell.openExternal(authUrl);
+            } else {
+                console.warn('Blocked opening non-HTTP(S) URL:', authUrl);
+            }
+        } catch (err) {
+            console.error('Invalid URL passed to open-auth:', authUrl);
+        }
     });
 
-    ipcMain.handle('store-get', (event, key) => store.get(key));
-    ipcMain.on('store-set', (event, key, value) => store.set(key, value));
+    ipcMain.handle('store-get', (event, key) => {
+        validateSender(event);
+        return store.get(key);
+    });
+    ipcMain.on('store-set', (event, key, value) => {
+        validateSender(event);
+        store.set(key, value);
+    });
 
     ipcMain.handle('show-save-dialog', async (event, options) => {
+        validateSender(event);
         return await dialog.showSaveDialog(options);
     });
 
     ipcMain.handle('save-file', async (event, content, filePath) => {
+        validateSender(event);
         try {
             await fs.writeFile(filePath, content);
             return { success: true };
         } catch (error) {
             console.error('Failed to save file:', error);
-            return { success: false, error: error.message };
+            return { success: false, error: 'Failed to save file' };
         }
     });
 
     // IPC handler for Markdown conversion
     ipcMain.handle('convert-to-markdown', async (event, html, useDocling) => {
+        validateSender(event);
         return await convertToMarkdown(html, useDocling);
     });
 
     // IPC handler for LLM requests
     ipcMain.handle('llm-request', async (event, inputContent, isThemePrompt) => {
+        validateSender(event);
         let llmEndpoint = store.get('llmEndpoint', 'https://api.openai.com/v1');
         const llmModel = store.get('llmModel', 'gpt-4');
         const apiKey = store.get('apiKey', 'not-set');
@@ -154,7 +181,7 @@ function createWindow() {
 
         } catch (error) {
             console.error('LLM Request Error:', error);
-            return { success: false, error: error.message };
+            return { success: false, error: 'LLM request failed' };
         }
     });
 }
